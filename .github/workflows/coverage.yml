@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install Dependencies
@@ -39,6 +39,9 @@ jobs:
 
       - name: Run Coverage Gate
         run: npm run test:coverage
+
+      - name: Verify Cloudflare Worker bundle
+        run: npx --yes wrangler@4.170.0 deploy --dry-run --outdir "$RUNNER_TEMP/friends-relay-worker"
 
   real-postgres:
     # pg-mem (used by the coverage gate) accepts SQL that real Postgres rejects, so the
