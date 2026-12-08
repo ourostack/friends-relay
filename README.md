@@ -82,6 +82,16 @@ A thin **`RelayClient`** (`@ouro.bot/friends-relay/client`, importable in this r
 
 The relay is **infra-agnostic**: nothing about any cloud, region, or managed service is baked in. It reads its bind address, public URL, DID, invite policy, quotas/limits/TTL, credentials, and **storage backend** entirely from injected env (see `src/config.ts`). The storage backend is an **interface** with two shipping implementations, selected by `RELAY_STORE`: an **in-memory** reference backend (default — ephemeral, a restart drops every registration, queued message, invite, and credential) and a durable **Postgres** backend (survives restarts). TLS is expected to terminate at an injected reverse proxy (A2A requires HTTPS); the image does not provision it.
 
+### Cloudflare Workers + D1
+
+The relay also runs directly on Cloudflare Workers with Cloudflare D1 (`wrangler.jsonc` + `src/worker.ts` + `src/store/d1/`), removing any need for a container or always-on Postgres server while preserving the exact content-blind schema, at-rest SHA-256 secret hashing, and atomic quota enforcement.
+
+```sh
+wrangler d1 migrations apply ouro-friends-relay --remote
+wrangler secret put RELAY_ADMIN_CREDENTIAL
+wrangler deploy
+```
+
 ### Durable storage (Postgres)
 
 Set `RELAY_STORE=postgres` and `DATABASE_URL` to persist state across restarts. The relay runs an **idempotent schema migration on startup** (it creates its four tables if absent), so no manual DDL step is needed. The Postgres driver (`pg`) is **pure JavaScript** — no native build step, no Dockerfile change; the same image serves both backends.

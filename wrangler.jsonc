@@ -1,0 +1,29 @@
+// Cloudflare Worker + D1 deployment for friends-relay.
+// Secrets (set with `wrangler secret put`):
+//   RELAY_ADMIN_CREDENTIAL (required when RELAY_INVITE_POLICY is "closed")
+//   RELAY_DIRECTORY_CREDENTIAL (optional, gates /directory/* lookups)
+{
+  "name": "ouro-friends-relay",
+  "account_id": "4b157323bc7b08c0f6b0dc9c23b1e2b1",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "RELAY_DB",
+      "database_name": "ouro-friends-relay",
+      "database_id": "99e5d1fa-8104-4b6c-ac2c-c8044f53b8d7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "vars": {
+    "RELAY_PUBLIC_URL": "https://ouro-friends-relay.mendelow-studio.workers.dev",
+    "RELAY_DID": "did:web:ouro-friends-relay.mendelow-studio.workers.dev",
+    "RELAY_INVITE_POLICY": "closed"
+  }
+}
