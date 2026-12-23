@@ -1,0 +1,17 @@
+# Security fixes open as soon as GitHub reports an alert; everything else waits for the weekly run.
+# ourostack/.github's rearm-merges job merges a Dependabot pull request with this label once every check is green.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    labels: [merge-when-green]
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        update-types: [minor, patch]
