@@ -61,4 +61,18 @@ export class PgCredentialStore implements CredentialStore {
     const row = res.rows[0] as { handle: string } | undefined
     return row ? row.handle : null
   }
+
+  async setSenders(handle: string, hashes: string[]): Promise<void> {
+    // The new ones first, then the ones no longer named: a sender on both lists can send
+    // throughout, and a failure between the two can simply be retried.
+    for (const hash of hashes) {
+      await this.pool.query(`insert into senders (handle, credential_hash) values ($1, $2) on conflict do nothing`, [handle, hash])
+    }
+    await this.pool.query(`delete from senders where handle = $1 and not (credential_hash = any($2))`, [handle, hashes])
+  }
+
+  async isSender(handle: string, sendCredential: string): Promise<boolean> {
+    const res = await this.pool.query(`select 1 from senders where handle = $1 and credential_hash = $2`, [handle, sha256Hex(sendCredential)])
+    return res.rows.length > 0
+  }
 }

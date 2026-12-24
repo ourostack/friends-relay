@@ -47,7 +47,12 @@ export interface RelayDeps {
 }
 
 /** Reasons a registration can be refused. */
-export type RegisterError = "invite_required" | "invite_invalid" | "bad_request"
+export type RegisterError = "invite_required" | "invite_invalid" | "bad_request" | "handle_taken"
+
+/** The least characters in an inbox auth its owner chose: 128 bits, hex or base64url. */
+const MIN_OWN_INBOX_AUTH_CHARS = 32
+/** A SHA-256 digest in hex, as `setSenders` takes them. */
+const HASH = /^[0-9a-f]{64}$/
 
 /** Reasons an enqueue (send to a handle) can be refused. Each is a DENIAL — never a
  * corruption (recipient imports are idempotent). */
@@ -69,8 +74,11 @@ export interface RegisterInput {
   did: string
   agentCard: PublicAgentCard
   keyAgreementPubKey?: string
-  /** Required unless the deployment policy is `open`. */
+  /** Required unless the deployment policy is `open`, or the caller owns the handle already. */
   inviteToken?: string
+  /** An inbox auth the registrant worked out itself, so it has none to keep. For a handle
+   * that is the registrant's DID, and required there. */
+  inboxAuth?: string
 }
 
 export interface EnqueueInput {
@@ -134,7 +142,23 @@ export class Relay {
       return { ok: false, error: "bad_request" }
     }
 
-    if (this.deps.config.invitePolicy === "closed") {
+    // A handle that is a DID is where that DID's peers send without being told, so it
+    // belongs to whoever holds its inbox auth: nobody else can take it over.
+    const ownHandle = input.handle.startsWith("did:")
+    if (
+      ownHandle
+        ? input.did !== input.handle || !input.inboxAuth || input.inboxAuth.length < MIN_OWN_INBOX_AUTH_CHARS
+        : input.inboxAuth !== undefined
+    ) {
+      return { ok: false, error: "bad_request" }
+    }
+    const owned = ownHandle && (await this.ownsInbox(input.handle, input.inboxAuth!))
+    if (ownHandle && !owned && (await this.deps.registry.getByHandle(input.handle))) {
+      this.deps.logger.log("warn", "register_rejected", { handle: input.handle, reason: "handle_taken" })
+      return { ok: false, error: "handle_taken" }
+    }
+
+    if (this.deps.config.invitePolicy === "closed" && !owned) {
       if (!input.inviteToken) {
         this.deps.logger.log("warn", "register_rejected", { handle: input.handle, reason: "invite_required" })
         return { ok: false, error: "invite_required" }
@@ -152,7 +176,7 @@ export class Relay {
       keyAgreementPubKey: input.keyAgreementPubKey,
       registeredAt: this.deps.clock.now(),
     })
-    const { inboxAuth, sendCredential } = await this.credentials.rotate(input.handle)
+    const { inboxAuth, sendCredential } = await this.credentials.rotate(input.handle, input.inboxAuth)
     this.deps.logger.log("info", "registered", { handle: input.handle, decision: "registered" })
     return {
       ok: true,
@@ -165,6 +189,17 @@ export class Relay {
    * `handle`. The HTTP layer uses this to gate deregistration. */
   async ownsInbox(handle: string, inboxAuth: string): Promise<boolean> {
     return (await this.credentials.handleForInboxAuth(inboxAuth)) === handle
+  }
+
+  /** Replace the senders `handle`'s owner named (auth'd by its inboxAuth at the HTTP layer).
+   * `hashes` are digests of the credentials those senders will present, which the owner
+   * and each sender work out from their own keys, so none is ever handed over. Returns
+   * whether the list was well-formed. */
+  async setSenders(handle: string, hashes: unknown): Promise<boolean> {
+    if (!Array.isArray(hashes) || !hashes.every((h) => typeof h === "string" && HASH.test(h))) return false
+    await this.credentials.setSenders(handle, hashes)
+    this.deps.logger.log("info", "senders_set", { handle, count: hashes.length, decision: "set" })
+    return true
   }
 
   /** Deregister a handle (auth'd by its inboxAuth at the HTTP layer). Revokes its

@@ -25,6 +25,7 @@ export class D1HandleLifecycleStore implements HandleLifecycleStore {
       this.db.prepare(`delete from credentials where handle = ?`).bind(handle),
       this.db.prepare(`delete from registrations where handle = ? returning handle`).bind(handle),
       this.db.prepare(`delete from inbox where handle = ?`).bind(handle),
+      this.db.prepare(`delete from senders where handle = ?`).bind(handle),
     ])
     return removed.results.length > 0
   }

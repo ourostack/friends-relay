@@ -121,6 +121,13 @@ export interface CredentialStore {
 
   /** Resolve a send credential to the handle it may post to, or null. */
   handleForSendCredential(sendCredential: string): Promise<string | null>
+
+  /** REPLACE the senders `handle`'s owner named itself, given as SHA-256 digests of their
+   * send credentials (so the store never sees a usable one). */
+  setSenders(handle: string, hashes: string[]): Promise<void>
+
+  /** Whether `handle`'s owner named the holder of `sendCredential` as a sender. */
+  isSender(handle: string, sendCredential: string): Promise<boolean>
 }
 
 /** Atomic register / deregister of a handle across the registry, credentials and inbox.

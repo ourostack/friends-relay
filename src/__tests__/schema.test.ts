@@ -23,9 +23,9 @@ async function tables(pool: PgPool): Promise<string[]> {
 }
 
 describe("postgres schema migration", () => {
-  it("creates all four tables", async () => {
+  it("creates all five tables", async () => {
     const { pool } = await migratedPgMem()
-    expect(await tables(pool)).toEqual(["credentials", "inbox", "invites", "registrations"])
+    expect(await tables(pool)).toEqual(["credentials", "inbox", "invites", "registrations", "senders"])
   })
 
   it("inbox holds ONLY the opaque blob + accounting (no recipient_did column — content-blind)", async () => {
@@ -59,12 +59,12 @@ describe("postgres schema migration", () => {
     const { pool } = await migratedPgMem()
     // Second migrate over the same pool/db must not throw (create … if not exists).
     await expect(migrate(pool)).resolves.toBeUndefined()
-    expect(await tables(pool)).toEqual(["credentials", "inbox", "invites", "registrations"])
+    expect(await tables(pool)).toEqual(["credentials", "inbox", "invites", "registrations", "senders"])
   })
 
   it("exposes every DDL statement in the canonical list", () => {
-    // The migration runs exactly the published statement list (4 tables + 4 indexes).
-    expect(SCHEMA_STATEMENTS).toHaveLength(8)
+    // The migration runs exactly the published statement list (5 tables + 4 indexes).
+    expect(SCHEMA_STATEMENTS).toHaveLength(9)
     expect(SCHEMA_STATEMENTS.every((s) => s.includes("if not exists"))).toBe(true)
   })
 
@@ -72,7 +72,7 @@ describe("postgres schema migration", () => {
     const { handle } = await migratedPgMem()
     // Build a SECOND pool over the SAME db — the simulated-restart primitive.
     const pool2 = handle.newPool()
-    expect(await tables(pool2)).toEqual(["credentials", "inbox", "invites", "registrations"])
+    expect(await tables(pool2)).toEqual(["credentials", "inbox", "invites", "registrations", "senders"])
   })
 
   it("makePgMem yields an empty db until migrated", async () => {

@@ -222,6 +222,7 @@ export class MemoryCredentialStore implements CredentialStore {
   private readonly inboxAuthToHandle = new Map<string, string>()
   private readonly sendCredToHandle = new Map<string, string>()
   private readonly current = new Map<string, CredentialPair>()
+  private readonly senders = new Map<string, Set<string>>()
 
   async setCurrent(handle: string, pair: CredentialPair): Promise<void> {
     const hashed: CredentialPair = { inboxAuth: sha256Hex(pair.inboxAuth), sendCredential: sha256Hex(pair.sendCredential) }
@@ -259,6 +260,14 @@ export class MemoryCredentialStore implements CredentialStore {
   async handleForSendCredential(sendCredential: string): Promise<string | null> {
     return this.sendCredToHandle.get(sha256Hex(sendCredential)) ?? null
   }
+
+  async setSenders(handle: string, hashes: string[]): Promise<void> {
+    this.senders.set(handle, new Set(hashes))
+  }
+
+  async isSender(handle: string, sendCredential: string): Promise<boolean> {
+    return this.senders.get(handle)?.has(sha256Hex(sendCredential)) ?? false
+  }
 }
 
 /** Sequential register / deregister over the three stores. Not transactional (a failure
@@ -281,6 +290,7 @@ export class SequentialHandleLifecycle implements HandleLifecycleStore {
   async deregister(handle: string): Promise<boolean> {
     const prev = await this.credentials.getCurrent(handle)
     if (prev) await this.credentials.deleteFor(handle, prev)
+    await this.credentials.setSenders(handle, [])
     const existed = await this.registry.remove(handle)
     await this.inbox.purge(handle)
     return existed
