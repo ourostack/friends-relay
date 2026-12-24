@@ -41,7 +41,7 @@
     "url": "git+https://github.com/ourostack/friends-relay.git"
   },
   "devDependencies": {
-    "@ouro.bot/friends": "^0.1.0-alpha.36",
+    "@ouro.bot/friends": "^0.1.0-alpha.41",
     "@types/libsodium-wrappers": "0.8.2",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
