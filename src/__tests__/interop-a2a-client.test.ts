@@ -58,7 +58,7 @@ function profileEnvelope(fromDid: string) {
     fromAgentId: fromDid,
     scope: "notes:safe" as const,
     notes: [{ key: "bio", value: SECRET_NOTE }],
-    issuedAt: NOW,
+    issuedAt: new Date().toISOString(), // receiveShare rejects a stale envelope
   }
 }
 

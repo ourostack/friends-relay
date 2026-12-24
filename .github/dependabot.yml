@@ -1,4 +1,4 @@
-# Security fixes open as soon as GitHub reports an alert; everything else waits for the weekly run.
+# Security fixes open as soon as GitHub reports an alert; minor and patch updates wait for the weekly run. A new major version comes only when a security fix needs it.
 # ourostack/.github's rearm-merges job merges a Dependabot pull request with this label once every check is green.
 version: 2
 updates:
@@ -15,3 +15,6 @@ updates:
         patterns: ["*"]
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
