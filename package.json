@@ -44,7 +44,7 @@
     "@ouro.bot/friends": "0.1.0-alpha.5",
     "@types/libsodium-wrappers": "0.8.2",
     "@types/node": "^26.6.12",
-    "@types/pg": "^8.20.0",
+    "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^4.1.8",
     "eslint": "^10.0.2",
     "libsodium-wrappers": "0.8.4",
@@ -54,6 +54,6 @@
     "vitest": "^4.1.8"
   },
   "dependencies": {
-    "pg": "^8.22.0"
+    "pg": "^8.23.1"
   }
 }
