@@ -49,4 +49,21 @@ export class D1CredentialStore implements CredentialStore {
       .first<{ handle: string }>()
     return row ? row.handle : null
   }
+
+  async setSenders(handle: string, hashes: string[]): Promise<void> {
+    await this.db.batch([
+      this.db.prepare(`delete from senders where handle = ?`).bind(handle),
+      this.db
+        .prepare(`insert or ignore into senders (handle, credential_hash) select ?, value from json_each(?)`)
+        .bind(handle, JSON.stringify(hashes)),
+    ])
+  }
+
+  async isSender(handle: string, sendCredential: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(`select handle from senders where handle = ? and credential_hash = ?`)
+      .bind(handle, sha256Hex(sendCredential))
+      .first<{ handle: string }>()
+    return row !== null
+  }
 }

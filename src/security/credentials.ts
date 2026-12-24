@@ -26,14 +26,14 @@ export class CredentialManager {
     private readonly store: CredentialStore,
   ) {}
 
-  /** Mint (or ROTATE) the credential pair for `handle`. A prior pair for the same
-   * handle is revoked first. Returns the fresh pair. */
-  async rotate(handle: string): Promise<CredentialPair> {
+  /** Mint (or ROTATE) the credential pair for `handle`, keeping `inboxAuth` when its
+   * owner chose one. A prior pair for the same handle is revoked first. Returns the
+   * fresh pair. */
+  async rotate(handle: string, inboxAuth: string = this.tokens.mint()): Promise<CredentialPair> {
     const prev = await this.store.getCurrent(handle)
     if (prev) {
       await this.store.deleteFor(handle, prev)
     }
-    const inboxAuth = this.tokens.mint()
     const sendCredential = this.tokens.mint()
     const pair: CredentialPair = { inboxAuth, sendCredential }
     await this.store.setCurrent(handle, pair)
@@ -53,10 +53,16 @@ export class CredentialManager {
     return this.store.handleForInboxAuth(token)
   }
 
-  /** Validate that `sendCredential` may post to `handle`. A send credential is
+  /** Validate that `sendCredential` may post to `handle`: the one minted at
+   * registration, or one the owner named with `setSenders`. A send credential is
    * bound to ONE recipient handle (it does not grant posting to arbitrary handles). */
   async canSendTo(sendCredential: string, handle: string): Promise<boolean> {
-    return (await this.store.handleForSendCredential(sendCredential)) === handle
+    return (await this.store.handleForSendCredential(sendCredential)) === handle || (await this.store.isSender(handle, sendCredential))
+  }
+
+  /** Replace the senders `handle`'s owner named, given as digests of their credentials. */
+  async setSenders(handle: string, hashes: string[]): Promise<void> {
+    await this.store.setSenders(handle, hashes)
   }
 
   /** Resolve a send credential to the handle it may post to (for rate-limit keying

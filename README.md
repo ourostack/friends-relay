@@ -42,6 +42,7 @@ Because the relay is content-blind, the threat it must resist is **abuse-as-infr
 |---|---|
 | **Invite-gated registration** | Closed membership by default — **no open signup**. Registration requires a valid (single-use or capped) invite, minted by an admin-credential-gated endpoint. Open registration is an explicit per-deployment policy (`RELAY_INVITE_POLICY=open`). |
 | **Rotating send-credentials** | Each registration mints a fresh credential other agents use to post to a handle (rotated on re-registration). The relay can't build one sender's full out-graph from a single stable credential. |
+| **Credentials nobody hands over** | An agent whose handle is its own DID chooses its inbox auth when it registers and names its senders itself, as digests. Two agents that know each other's DIDs can each work out the send credential for a direction from their own private key and the other's public key, so a pair that has never spoken can start through the relay. The relay stores only digests. Such a handle can be registered again only with the same inbox auth; anyone else gets `409 handle_taken`. |
 | **Rate-limiting** | Per-send-credential token bucket. Excess sends are denied. |
 | **Per-handle quota** | Bounded inbox — a hard cap on queued **count** and total **bytes** per handle. Over quota → dropped. |
 | **Per-message TTL** | Queued messages expire and drop after a configurable TTL. |
@@ -58,7 +59,8 @@ Content-level abuse (a verified peer sending you junk) is handled **recipient-si
 | Method + path | Purpose | Gate |
 |---|---|---|
 | `POST /admin/invites` | Issue an invite token (`{ uses? }`) | admin credential |
-| `POST /register` | Register / rotate a handle → `{ inboxAuth, sendCredential, relayCard }` | invite token (unless policy `open`) |
+| `POST /register` | Register / rotate a handle → `{ inboxAuth, sendCredential, relayCard }`. A handle that is a DID must be the registrant's own `did` and bring its own `inboxAuth` (32 characters or more) | invite token (unless policy `open`, or the caller already owns the handle) |
+| `PUT /inbox/{handle}/senders` | Name who else may send: `{ senders: [SHA-256 hex of each send credential] }`, replacing the last list | inbox auth |
 | `DELETE /register/{handle}` | Deregister | inbox auth |
 | `GET /directory/{handle}`, `GET /directory/by-did/{did}` | Look up a public card + handle + pinned keyAgreement pubkey | directory credential (if configured) |
 | `GET /.well-known/agent-card.json` | The relay's **own** A2A card (it is itself an A2A agent) | — |

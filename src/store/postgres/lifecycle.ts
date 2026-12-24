@@ -38,6 +38,7 @@ export class PgHandleLifecycleStore implements HandleLifecycleStore {
       await client.query(`delete from credentials where handle = $1`, [handle])
       const removed = await client.query(`delete from registrations where handle = $1 returning handle`, [handle])
       await client.query(`delete from inbox where handle = $1`, [handle])
+      await client.query(`delete from senders where handle = $1`, [handle])
       return removed.rows.length > 0
     })
   }

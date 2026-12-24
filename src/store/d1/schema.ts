@@ -64,6 +64,13 @@ export const D1_CREDENTIALS_INBOX_AUTH_INDEX_DDL = `create unique index if not e
 
 export const D1_CREDENTIALS_SEND_CREDENTIAL_INDEX_DDL = `create unique index if not exists credentials_send_credential on credentials (send_credential)`
 
+/** The senders each handle's owner named itself, as digests of their send credentials. */
+export const D1_SENDERS_DDL = `create table if not exists senders (
+  handle text not null,
+  credential_hash text not null,
+  primary key (handle, credential_hash)
+)`
+
 export const D1_SCHEMA_STATEMENTS: readonly string[] = [
   D1_INBOX_DDL,
   D1_INBOX_INDEX_DDL,
@@ -73,6 +80,7 @@ export const D1_SCHEMA_STATEMENTS: readonly string[] = [
   D1_CREDENTIALS_DDL,
   D1_CREDENTIALS_INBOX_AUTH_INDEX_DDL,
   D1_CREDENTIALS_SEND_CREDENTIAL_INDEX_DDL,
+  D1_SENDERS_DDL,
 ]
 
 /** Run the schema migration idempotently against D1. */

@@ -53,6 +53,8 @@ function hasBadEncoding(path: string): boolean {
   }
 }
 
+const SENDERS_PATH = /^\/inbox\/([^/]+)\/senders$/
+
 const JSON_404: RelayResponse = { status: 404, body: { error: "not_found" } }
 
 /** Extract a Bearer token from an Authorization header value. */
@@ -89,6 +91,8 @@ function registerStatus(error: string): number {
     case "invite_required":
     case "invite_invalid":
       return 403
+    case "handle_taken":
+      return 409
     default:
       return 400
   }
@@ -129,6 +133,7 @@ export async function handle(config: RelayConfig, relay: Relay, req: RelayReques
       agentCard: (body.agentCard ?? null) as never,
       keyAgreementPubKey: typeof body.keyAgreementPubKey === "string" ? body.keyAgreementPubKey : undefined,
       inviteToken: typeof body.inviteToken === "string" ? body.inviteToken : undefined,
+      inboxAuth: typeof body.inboxAuth === "string" ? body.inboxAuth : undefined,
     })
     if (!result.ok) {
       return { status: registerStatus(result.error), body: { error: result.error } }
@@ -171,6 +176,17 @@ export async function handle(config: RelayConfig, relay: Relay, req: RelayReques
       return { status: 401, body: { error: result.error } }
     }
     return { status: 200, body: { messages: result.messages } }
+  }
+
+  // ── name who may send to a handle (inbox-auth'd) ──
+  const sendersMatch = SENDERS_PATH.exec(req.path)
+  if (req.method === "PUT" && sendersMatch) {
+    const handle = decodeURIComponent(sendersMatch[1])
+    if (!req.bearer || !(await relay.ownsInbox(handle, req.bearer))) {
+      return { status: 401, body: { error: "unauthorized" } }
+    }
+    const { senders } = (req.body ?? {}) as Record<string, unknown>
+    return (await relay.setSenders(handle, senders)) ? { status: 200, body: { ok: true } } : BAD_REQUEST
   }
 
   // ── ack a delivered message (inbox-auth'd) ──
@@ -278,17 +294,17 @@ export const DRAIN_GRACE_MS = 1000
 /** Credential checks that need only the request line + headers, run BEFORE the body is
  * read so an unauthenticated caller cannot make the server buffer anything. Returns the
  * same rejection `handle()` would give for that credential, or undefined to continue.
- * Routes whose credential is checked here: admin invite issuance, deregistration, and
- * the A2A send. (Pull/ack/directory carry no body; /register is gated by an invite
+ * Routes whose credential is checked here: admin invite issuance, deregistration, naming
+ * senders, and the A2A send. (Pull/ack/directory carry no body; /register is gated by an invite
  * token inside the body, so it relies on the size cap alone.) */
 export async function authorizeBeforeBody(config: RelayConfig, relay: Relay, req: RelayRequest): Promise<RelayResponse | undefined> {
   if (hasBadEncoding(req.path)) return BAD_REQUEST
   if (req.method === "POST" && req.path === "/admin/invites") {
     return adminAllowed(config, req) ? undefined : { status: 401, body: { error: "unauthorized" } }
   }
-  const deregMatch = /^\/register\/([^/]+)$/.exec(req.path)
-  if (req.method === "DELETE" && deregMatch) {
-    const handle = decodeURIComponent(deregMatch[1])
+  const ownerMatch = req.method === "DELETE" ? /^\/register\/([^/]+)$/.exec(req.path) : req.method === "PUT" ? SENDERS_PATH.exec(req.path) : null
+  if (ownerMatch) {
+    const handle = decodeURIComponent(ownerMatch[1])
     return req.bearer && (await relay.ownsInbox(handle, req.bearer)) ? undefined : { status: 401, body: { error: "unauthorized" } }
   }
   const a2aMatch = /^\/a2a\/([^/]+)$/.exec(req.path)
@@ -308,6 +324,7 @@ export function bodyLimitFor(req: RelayRequest, limit: number): number {
     if (/^\/a2a\/[^/]+$/.test(req.path)) return limit
     if (req.path === "/register" || req.path === "/admin/invites") return Math.min(limit, SMALL_BODY_BYTES)
   }
+  if (req.method === "PUT" && SENDERS_PATH.test(req.path)) return Math.min(limit, SMALL_BODY_BYTES)
   return 0
 }
 

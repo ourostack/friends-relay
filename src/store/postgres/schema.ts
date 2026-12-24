@@ -83,6 +83,13 @@ export const CREDENTIALS_INBOX_AUTH_INDEX_DDL = `create unique index if not exis
 
 export const CREDENTIALS_SEND_CREDENTIAL_INDEX_DDL = `create unique index if not exists credentials_send_credential on credentials (send_credential)`
 
+/** The senders each handle's owner named itself, as digests of their send credentials. */
+export const SENDERS_DDL = `create table if not exists senders (
+  handle text not null,
+  credential_hash text not null,
+  primary key (handle, credential_hash)
+)`
+
 /** Every DDL statement, in dependency-safe order (tables before their indexes). All
  * are `create … if not exists`, so running the whole list is idempotent. */
 export const SCHEMA_STATEMENTS: readonly string[] = [
@@ -94,6 +101,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   CREDENTIALS_DDL,
   CREDENTIALS_INBOX_AUTH_INDEX_DDL,
   CREDENTIALS_SEND_CREDENTIAL_INDEX_DDL,
+  SENDERS_DDL,
 ]
 
 /** Run the schema migration idempotently against `pool`. The relay calls this on
