@@ -23,6 +23,8 @@ jobs:
   deploy:
     name: Deploy ouro-friends-relay to Cloudflare
     runs-on: ubuntu-latest
+    # The deploy token lives in this environment, which only main can use.
+    environment: cloudflare
     permissions:
       contents: read
     steps:
